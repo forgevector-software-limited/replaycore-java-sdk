@@ -18,7 +18,7 @@ jobs:
   build:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Build and verify
-    runs-on: [self-hosted, replaycore, miami-ci]
+    runs-on: [self-hosted, replaycore, rc-ci]
     timeout-minutes: 20
     env:
       HOME: /srv/replaycore-miami/rc-miami-ci/repository-homes/sdk
@@ -35,12 +35,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify the actual inherited organization job lease
+      - name: Verify the production host organization job lease
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s\n' 'f0e4aed0cef30408decb4de6255e63cc2a3b7d39512656f1c189564533300b0a  .github/scripts/verify-miami-repository-admission.py' | sha256sum --check --strict
-          /usr/bin/python3 -I .github/scripts/verify-miami-repository-admission.py
+          printf '%s\n' 'd22cd8889edfe1b2214f3dbcc0ba4b0f1238b82bf7d8e7409d83bc9d15d732c1  .github/scripts/verify-host-repository-admission.py' | sha256sum --check --strict
+          /usr/bin/python3 -I .github/scripts/verify-host-repository-admission.py
 
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4

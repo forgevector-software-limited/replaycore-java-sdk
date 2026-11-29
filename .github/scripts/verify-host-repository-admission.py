@@ -16,9 +16,9 @@ RUNTIME = Path('/run/user/989/replaycore-ci-admission-v1')
 HELPER = Path('/usr/local/libexec/replaycore-miami/ci-resource-admission.py')
 HOOK = HELPER.parent / 'repositories/runner-admission-hook.py'
 HELPER_SHA = '61d8c1ce515f5bbf966efd373ed97c8455a8ff221f7d447365f7f13bee51df31'
-HOOK_SHA = '9cfaa4fc92ee13112414c79fadfa2e966c5108b514a9c04f1531d2bc83552a25'
+HOOK_SHA = '9d820ec7b21a84e29df061d1f2f6406b6ed168266ca9081d87d8d9a061670e43'
 MAINTENANCE = Path('/srv/replaycore-miami/locks/ci-maintenance.lock')
-CGROUP = '/user.slice/user-989.slice/actions.runner.forgevector-software-limited-replaycore.miami-replaycore-1.service'
+CGROUP = '/user.slice/user-989.slice/replaycore-ci-runner-1.service'
 SCHEMA, PROFILE = 'replaycore-miami-job-admission/v1', 'protected-producer-v1'
 REQUIRED_REMAINING_SECONDS = 6960  # 110 minute job, 300 second cleanup, 60 second margin.
 DISK_BYTES, FLOOR_BYTES = 12884901888, 100000000000
@@ -33,14 +33,19 @@ def integer(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+# The production host runner slice (user-989): 10 cores, 32 GiB, no swap (same as verify-host-producer-admission.py).
+CI_CPU_QUOTA = 1000000
+CI_MEMORY_BYTES = 34359738368
+
+
 def validate_native_limits(cpu, memory, swap):
-    # The runner-slice profiles reviewed for the replaycore monorepo verifier: night 3.5 cores / 24 GB, day
-    # 10 cores / 56 GB (previous day profile) and day 14 cores / 56 GB. Swap is always 0.
-    profiles = {'350000 100000': '24000000000', '1000000 100000': '56000000000', '1400000 100000': '56000000000'}
+    observed = (' '.join(cpu.split()), memory.strip(), swap.strip())
+    expected = f'"{CI_CPU_QUOTA} 100000" with memory {CI_MEMORY_BYTES}, swap 0'
     require(len(cpu.split()) == 2 and all(x.isdigit() for x in cpu.split()), 'native CPU quota missing')
-    observed = ' '.join(cpu.split())
-    require(observed in profiles, 'native CPU quota differs (observed ' + observed + ')')
-    require(memory.strip() == profiles[observed] and swap.strip() == '0', 'native memory or swap ceiling differs')
+    quota, period = (int(x) for x in cpu.split())
+    require(period == 100000 and quota == CI_CPU_QUOTA, f'native CPU quota differs (observed {observed[0]}; expected {expected})')
+    require(observed[1] == str(CI_MEMORY_BYTES) and observed[2] == '0',
+            f'native memory or swap ceiling differs (observed cpu {observed[0]}, memory {observed[1]}, swap {observed[2]}; expected {expected})')
 
 
 def parse_stat(raw):
@@ -201,9 +206,9 @@ def repository_context(environment):
 
 
 def main():
-    require((os.getuid(), os.getgid()) == (UID, GID), 'Miami CI UID/GID required')
+    require((os.getuid(), os.getgid()) == (UID, GID), 'production host CI UID/GID required')
     require(os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_OS') == 'Linux'
-            and os.environ.get('RUNNER_NAME') == 'miami-replaycore-1', 'Miami GitHub runner required')
+            and os.environ.get('RUNNER_NAME') == 'rc-ci-1', 'production host GitHub runner required')
     repository_id, repository_key = repository_context(os.environ)
     probe = LinuxProbe()
     for directory in (RUNTIME, RUNTIME / 'ready'):
@@ -213,7 +218,7 @@ def main():
     worker = probe.worker()
     state_path = RUNTIME / ('hook-' + str(worker[0]) + '-' + worker[1] + '.json')
     state, state_sha = probe.private_json(state_path)
-    require(state.get('repository_id') == repository_id and state.get('runner_name') == 'miami-replaycore-1', 'hook repository binding differs')
+    require(state.get('repository_id') == repository_id and state.get('runner_name') == 'rc-ci-1', 'hook repository binding differs')
     holder = (state.get('holder_pid'), state.get('holder_start_ticks'))
     watcher = (state.get('watcher_pid'), state.get('watcher_start_ticks'))
     require(probe.process(holder[0])[1] == holder[1] and probe.process(watcher[0])[1] == watcher[1], 'helper process changed')
@@ -263,5 +268,5 @@ if __name__ == '__main__':
     try:
         main()
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as error:
-        print('Miami inherited producer admission refused: ' + str(error), file=sys.stderr)
+        print('production host producer admission refused: ' + str(error), file=sys.stderr)
         sys.exit(1)

@@ -21,7 +21,7 @@ jobs:
   analyse:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Analyse Java
-    runs-on: [self-hosted, replaycore, miami-ci]
+    runs-on: [self-hosted, replaycore, rc-ci]
     timeout-minutes: 25
     env:
       HOME: /srv/replaycore-miami/rc-miami-ci/repository-homes/sdk
