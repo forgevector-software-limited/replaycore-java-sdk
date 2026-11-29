@@ -33,14 +33,19 @@ def integer(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+# The production host runner slice (user-989): 10 cores, 32 GiB, no swap (same as verify-host-producer-admission.py).
+CI_CPU_QUOTA = 1000000
+CI_MEMORY_BYTES = 34359738368
+
+
 def validate_native_limits(cpu, memory, swap):
-    # The runner-slice profiles reviewed for the replaycore monorepo verifier: night 3.5 cores / 24 GB, day
-    # 10 cores / 56 GB (previous day profile) and day 14 cores / 56 GB. Swap is always 0.
-    profiles = {'350000 100000': '24000000000', '1000000 100000': '56000000000', '1400000 100000': '56000000000'}
+    observed = (' '.join(cpu.split()), memory.strip(), swap.strip())
+    expected = f'"{CI_CPU_QUOTA} 100000" with memory {CI_MEMORY_BYTES}, swap 0'
     require(len(cpu.split()) == 2 and all(x.isdigit() for x in cpu.split()), 'native CPU quota missing')
-    observed = ' '.join(cpu.split())
-    require(observed in profiles, 'native CPU quota differs (observed ' + observed + ')')
-    require(memory.strip() == profiles[observed] and swap.strip() == '0', 'native memory or swap ceiling differs')
+    quota, period = (int(x) for x in cpu.split())
+    require(period == 100000 and quota == CI_CPU_QUOTA, f'native CPU quota differs (observed {observed[0]}; expected {expected})')
+    require(observed[1] == str(CI_MEMORY_BYTES) and observed[2] == '0',
+            f'native memory or swap ceiling differs (observed cpu {observed[0]}, memory {observed[1]}, swap {observed[2]}; expected {expected})')
 
 
 def parse_stat(raw):
