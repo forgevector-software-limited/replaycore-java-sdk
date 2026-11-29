@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s\n' '3cb34e7f1f5806881cfb7b8d5d6180cba12587b4cdd28ac8f2def81ee9b48d07  .github/scripts/verify-host-repository-admission.py' | sha256sum --check --strict
+          printf '%s\n' 'd22cd8889edfe1b2214f3dbcc0ba4b0f1238b82bf7d8e7409d83bc9d15d732c1  .github/scripts/verify-host-repository-admission.py' | sha256sum --check --strict
           /usr/bin/python3 -I .github/scripts/verify-host-repository-admission.py
 
       - name: Validate Gradle wrapper
