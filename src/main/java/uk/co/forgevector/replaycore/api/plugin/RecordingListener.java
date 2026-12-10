@@ -32,7 +32,11 @@ package uk.co.forgevector.replaycore.api.plugin;
 public interface RecordingListener {
 
     /**
-     * Invoked just after a new recording session starts.
+     * Invoked just after capture starts: when the recorder enables and, from in-process API version
+     * {@code 1.4}, again whenever capture resumes after a stop ({@code /replaycore forcestart}, the cloud
+     * kill-switch being cleared, storage freed, or the plan's player limit lifted). Start and stop always
+     * alternate, never firing twice in a row. A rotation into a new segment fires neither (see
+     * {@link #onReplayFinalised(RecordingSession)}).
      *
      * @param session the session that started; never {@code null}
      */
@@ -40,7 +44,12 @@ public interface RecordingListener {
     }
 
     /**
-     * Invoked just after a recording session ends. After this returns, the
+     * Invoked just after capture stops: from in-process API version {@code 1.4}, whenever capture stops on
+     * this server ({@code /replaycore forcestop}, the cloud kill-switch, a full storage quota or the plan's
+     * player limit), and when the recorder disables. A forcestop followed by a shutdown fires this once, not
+     * twice. {@link RecordingControlApi#isRecording()} already reports {@code false} when this runs.
+     *
+     * <p>When the recorder disables, the
      * session's replay enters cloud finalisation; its metadata becomes available
      * through the REST API once {@link uk.co.forgevector.replaycore.api.model.ReplayMetadata#isReady()}
      * reports ready.
@@ -48,6 +57,35 @@ public interface RecordingListener {
      * @param session the session that ended; never {@code null}
      */
     default void onRecordingStopped(RecordingSession session) {
+    }
+
+    /**
+     * Invoked when the recorder seals one replay (archive segment) and its id becomes final: when a long
+     * recording rotates into its next segment, at a match-boundary cut, and for the last segment when the
+     * recorder disables. {@code closed.replayId()} is the sealed replay's id, the {@code id} the REST API
+     * returns for it; {@code closed.sessionId()} is the recording's session id, shared by every segment.
+     *
+     * <pre>{@code
+     * api.registerListener(new RecordingListener() {
+     *     public void onReplayFinalised(RecordingSession closed) {
+     *         // Every replay the recording produced, in order, as each one is sealed.
+     *         reports.attachReplay(openCaseId, closed.replayId());
+     *     }
+     * });
+     * }</pre>
+     *
+     * <p>The replay then uploads and processes in the cloud; it is listed through the REST API once
+     * {@link uk.co.forgevector.replaycore.api.model.ReplayMetadata#isReady()} reports ready. An emergency
+     * stop does not seal the replay (capture resumes into the same one), so it fires
+     * {@link #onRecordingStopped} but not this. Runs on the recorder lifecycle thread, like start and stop.
+     *
+     * <p>Default no-op so an existing {@link RecordingListener} implementation remains source and binary
+     * compatible without overriding it. Recorders implementing in-process API version {@code 1.4} or later
+     * call it.
+     *
+     * @param closed a snapshot of the recording taken as the replay was sealed; never {@code null}
+     */
+    default void onReplayFinalised(RecordingSession closed) {
     }
 
     /**

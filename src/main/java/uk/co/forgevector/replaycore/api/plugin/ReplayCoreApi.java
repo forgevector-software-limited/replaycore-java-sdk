@@ -5,7 +5,10 @@
 
 package uk.co.forgevector.replaycore.api.plugin;
 
+import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 /**
  * The umbrella entry point an addon obtains from a running ReplayCore recorder.
@@ -49,7 +52,24 @@ public interface ReplayCoreApi {
     /**
      * Returns the version of this in-process contract the running recorder implements, as a
      * {@code major.minor} string (for example {@code "1.0"}). The major component changes only on an
-     * incompatible change, and it tracks the contract, not the product release train.
+     * incompatible change, and it tracks the contract, not the product release train (nor the SDK artifact
+     * version). The minor rises when a method is added:
+     * <ul>
+     *   <li>{@code 1.3}: {@link RecordingSession#replayId()} and {@link ReplayCatalogApi#createWatchLink}.</li>
+     *   <li>{@code 1.4}: recording state that matches capture ({@link RecordingControlApi#isRecording()} is
+     *       {@code false} during a stop, and start/stop listeners fire on every transition),
+     *       {@link RecordingListener#onReplayFinalised}, {@link ReplayCoreTimelineApi#tagTimelineEventWithResult},
+     *       {@link ReplayCoreClipApi#saveEventClip}, {@link RecordingControlApi#setFakePlayer},
+     *       {@link RecordingControlApi#excludeChatMessage} and {@link RecordingControlApi#setChatCaptured}.</li>
+     *   <li>{@code 1.5}: {@link #drain(Duration)} for servers that stop after every game.</li>
+     * </ul>
+     * <pre>{@code
+     * String[] v = api.apiVersion().split("\\.");
+     * int major = Integer.parseInt(v[0]), minor = Integer.parseInt(v[1]);
+     * if (major == 1 && minor >= 4) {
+     *     api.recordingControl().setFakePlayer(bot.getUniqueId(), true);
+     * }
+     * }</pre>
      *
      * @return the API version; never {@code null}
      */
@@ -121,6 +141,34 @@ public interface ReplayCoreApi {
      */
     default Optional<ReplayCoreExternalSubjectApi> externalSubjects() {
         return Optional.empty();
+    }
+
+    /**
+     * Prepares this server to stop without losing a replay: stops capture, closes the current recording and
+     * waits until everything recorded so far has uploaded, or until {@code timeout} passes. It is meant for
+     * servers that start fresh for every game (CloudNet, Agones or Kubernetes, Pterodactyl) and is the same
+     * action as the {@code /replaycore drain [seconds]} command.
+     *
+     * <p>Capture stays stopped afterwards, because the server is expected to stop next. Run
+     * {@code /replaycore forcestart} to record again on a server that keeps running. Calling it while a drain is
+     * already running returns that drain. The returned stage completes on a ReplayCore thread, never the main
+     * thread, so do not touch the Bukkit API inside its callbacks without scheduling back.
+     *
+     * <pre>{@code
+     * api.drain(Duration.ofSeconds(30)).thenAccept(result -> {
+     *     if (result.isDrained()) Bukkit.getScheduler().runTask(plugin, Bukkit::shutdown);
+     * });
+     * }</pre>
+     *
+     * <p>This is a {@code default} method so existing implementations keep compiling: a recorder older than API
+     * 1.5 returns a completed stage with {@link DrainResult.Status#UNAVAILABLE}.
+     *
+     * @param timeout how long to wait for uploads; must not be {@code null} or negative
+     * @return a stage that completes with the result; never {@code null}
+     * @since API 1.5
+     */
+    default CompletionStage<DrainResult> drain(Duration timeout) {
+        return CompletableFuture.completedFuture(DrainResult.unavailable());
     }
 
     /**

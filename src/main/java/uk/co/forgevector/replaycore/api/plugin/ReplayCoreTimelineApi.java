@@ -69,8 +69,45 @@ public interface ReplayCoreTimelineApi {
      * @param bookmark the event to record; must not be {@code null} (its required {@code source} and
      *                 {@code type} are validated when the {@link IntegrationBookmark} is built)
      * @return {@code true} if the bookmark was accepted onto the recording; {@code false} if recording is
-     *         currently inactive (emergency switch or cloud kill-switch) or the per-tick bookmark buffer
-     *         was momentarily full
+     *         currently inactive (emergency switch or cloud kill-switch, or capture paused for a full storage
+     *         quota or the plan's player limit, exactly when {@link RecordingControlApi#isRecording()} is
+     *         {@code false}) or the per-tick bookmark buffer was momentarily full. While capture is stopped a
+     *         match-boundary type does not cut the recording either. Use
+     *         {@link #tagTimelineEventWithResult(IntegrationBookmark)} to learn the tick and replay it was
+     *         written to.
      */
     boolean tagTimelineEvent(IntegrationBookmark bookmark);
+
+    /**
+     * Tags {@code bookmark} exactly like {@link #tagTimelineEvent(IntegrationBookmark)} and reports where it
+     * was written: the recording tick and the replay (archive) that was being written, or why nothing was
+     * written. Use it when you store the marker's position with your own record (an anti-cheat case, a
+     * report) and need to know the event really is in the replay.
+     *
+     * <pre>{@code
+     * TimelineTagResult result = api.timeline().tagTimelineEventWithResult(
+     *         IntegrationBookmark.builder("MyAntiCheat", "reach").player(uuid, name).build());
+     * if (result.accepted()) {
+     *     caseRecord.setReplay(result.replayId().get(), result.replayTick().getAsLong());
+     * } else {
+     *     // NOT_RECORDING: capture is stopped; BUFFER_FULL: retry on a later tick.
+     *     getLogger().info("Marker not recorded: " + result.status());
+     * }
+     * }</pre>
+     *
+     * <p>Same threading and cost as {@link #tagTimelineEvent}: non-blocking and main-thread-safe.
+     *
+     * <p>The default implementation, used only by recorders older than in-process API version {@code 1.4}
+     * (and by test doubles), delegates to {@link #tagTimelineEvent} and returns
+     * {@link TimelineTagResult.Status#ACCEPTED} with no tick, replay id or replay tick, or
+     * {@link TimelineTagResult.Status#REJECTED}, so it stays source and binary compatible.
+     *
+     * @param bookmark the event to record; must not be {@code null}
+     * @return the outcome; never {@code null}
+     */
+    default TimelineTagResult tagTimelineEventWithResult(IntegrationBookmark bookmark) {
+        return tagTimelineEvent(bookmark)
+                ? TimelineTagResult.accepted(-1L, null, null)
+                : TimelineTagResult.rejected(TimelineTagResult.Status.REJECTED);
+    }
 }
