@@ -80,7 +80,47 @@ public interface ReplayCoreClipApi {
      */
     StopResult stopClip(UUID requester, UUID target);
 
-    /** The outcome of {@link #saveClip(UUID, UUID, Duration)}. */
+    /**
+     * Saves a clip around an event: some time before it and, unlike {@link #saveClip}, some time after it.
+     * The recorder notes the event moment now and returns at once; once the {@link EventClipRequest#after()}
+     * time has been recorded it cuts {@code [event - before, event + after]} and mints the clip. No match
+     * scope is needed.
+     *
+     * <pre>{@code
+     * // An anti-cheat flag: 60 seconds before and 30 seconds after, labelled on the clip's timeline.
+     * ReplayCoreClipApi.SaveResult result = clips.saveEventClip(
+     *         EventClipRequest.builder(staffUuid, suspectUuid)
+     *                 .before(Duration.ofSeconds(60))
+     *                 .after(Duration.ofSeconds(30))
+     *                 .label("Reach flag")
+     *                 .build());
+     * if (result == ReplayCoreClipApi.SaveResult.UNSUPPORTED) {
+     *     // An older recorder: fall back to a look-back clip.
+     *     clips.saveClip(staffUuid, suspectUuid, Duration.ofSeconds(60));
+     * }
+     * }</pre>
+     *
+     * <p>The same limits as {@link #saveClip} apply, so a plugin cannot exceed them: the requester's save
+     * cooldown (recorded when the request is accepted), the server's clip cap for the whole window (see
+     * {@link EventClipRequest} for how it is shared between before and after), the target's online time for
+     * the part before the event, and the clip queue's capacity and per-requester cap, which also count event
+     * clips still waiting for their after time. If capture stops or the server shuts down before the after
+     * time has been recorded, the clip is cut at the last recorded moment instead. Non-blocking and
+     * main-thread-safe.
+     *
+     * <p>The default implementation returns {@link SaveResult#UNSUPPORTED} so an existing implementation of
+     * this interface stays source and binary compatible; recorders implementing in-process API version
+     * {@code 1.4} or later support it.
+     *
+     * @param request the clip to save; must not be {@code null}
+     * @return {@link SaveResult#SAVING} when accepted (the link follows once the after time has passed and
+     *         the clip is minted), otherwise the reason it was refused
+     */
+    default SaveResult saveEventClip(EventClipRequest request) {
+        return SaveResult.UNSUPPORTED;
+    }
+
+    /** The outcome of {@link #saveClip(UUID, UUID, Duration)} and {@link #saveEventClip(EventClipRequest)}. */
     enum SaveResult {
         /** Accepted: the clip is being minted and the watch link will be delivered to the requester. */
         SAVING,
@@ -93,7 +133,13 @@ public interface ReplayCoreClipApi {
         /** The clip queue is saturated (backpressure) or the requester is at their in-flight cap. */
         BUSY,
         /** The target could not be resolved, or clips are otherwise unavailable. */
-        UNAVAILABLE
+        UNAVAILABLE,
+        /**
+         * This recorder does not support the call (returned by {@link #saveEventClip} on recorders older
+         * than in-process API version {@code 1.4}). Added in API 1.4; a {@code switch} over this enum should
+         * keep a {@code default} branch.
+         */
+        UNSUPPORTED
     }
 
     /** The outcome of {@link #startClip(UUID, UUID)}. */

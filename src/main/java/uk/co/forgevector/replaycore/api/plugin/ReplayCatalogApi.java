@@ -10,14 +10,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
 /**
- * Programmatic surface for a network's own plugin to read the RFC-0009 replay catalogue and mint playback
- * access, the in-process twin of the network-integration catalogue, watch-ticket and watch-link routes
- * ({@code GET /v1/players/{uuid}/replays}, {@code POST /v1/replay-assets/{id}/watch-ticket} and
- * {@code POST /v1/replay-assets/{id}/watch-link} on the Bearer developer API). A call through this
- * interface is carried to the cloud over the recorder's own HMAC-signed recording-key credential, against
- * the recorder-lane mirror of those same routes ({@code /v1/recorder/players/{uuid}/replays},
- * {@code /v1/recorder/replay-assets/{id}/watch-ticket}, {@code /v1/recorder/replay-assets/{id}/watch-link}),
- * so no separate {@code rc_live_} developer key is needed on the server for any of them.
+ * Programmatic surface for a network's own plugin to read the RFC-0009 replay catalogue and mint a
+ * playback ticket, the in-process twin of the network-integration catalogue and watch-ticket routes
+ * ({@code GET /v1/players/{uuid}/replays} and {@code POST /v1/replay-assets/{id}/watch-ticket} on the
+ * Bearer developer API). A call through this interface is carried to the cloud over the recorder's own
+ * HMAC-signed recording-key credential, against the recorder-lane mirror of those same two routes
+ * ({@code /v1/recorder/players/{uuid}/replays}, {@code /v1/recorder/replay-assets/{id}/watch-ticket}), so
+ * no separate {@code rc_live_} developer key is needed on the server for either call.
  *
  * <p>Obtain the instance from the running recorder, either through Bukkit's services manager or (once
  * wired) the umbrella {@link ReplayCoreApi}, and note that it is present only when this server has
@@ -82,6 +81,11 @@ public interface ReplayCatalogApi {
      * or otherwise unauthorized row is omitted server-side, not filtered afterwards, so nothing here can be
      * used to enumerate footage the caller does not already have access to.
      *
+     * <p>Since ReplayCore 1.5.59 a successful page is reused for up to 15 seconds for the same {@code viewer}
+     * and the same query (every facet, the limit and the cursor), so a menu that is opened or redrawn
+     * repeatedly does not read the cloud each time. A reused page completes the stage at once. A replay that
+     * finished moments ago can therefore take up to 15 seconds to appear. Failures are never reused.
+     *
      * @param viewer the player whose replays to list; must not be {@code null}
      * @param query  the facets and pagination to apply; must not be {@code null} (use
      *               {@link ReplayCatalogQuery#builder()} with no facets set for an unfiltered first page)
@@ -111,6 +115,11 @@ public interface ReplayCatalogApi {
      * Mints a durable browser watch link for one asset. Anyone holding the link can watch the asset for as
      * long as it stays released and public or unlisted; the cloud re-checks that on every view, so a hold,
      * revoke or visibility change takes effect immediately.
+     *
+     * <pre>{@code
+     * catalog.createWatchLink(assetId).thenAccept(link ->
+     *         player.sendMessage("Watch: " + link.watchUrl()));
+     * }</pre>
      *
      * <p>Watch links are available on paid plans. A clip may still be processing when its link is minted,
      * in which case the watch page shows a preparing state until playback is ready; a full-match asset must

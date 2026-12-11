@@ -23,21 +23,20 @@ import java.util.Optional;
 public interface RecordingSession {
 
     /**
-     * Returns the {@code session_id} the REST API reports for this recording.
+     * Returns the identifier that joins this recording to its replay in the REST API.
      *
      * <ul>
-     *   <li>Until the recording first rotates into a second segment, this equals {@link #replayId()}. An
-     *       archive that never rotates is its own one-segment session, and REST reports its replay id as
-     *       its {@code session_id}.</li>
-     *   <li>From the first rotation on, this is the RFC-0006 session id shared by every segment. The value
-     *       therefore changes once, at the first rotation, and never again for that recording.</li>
+     *   <li>Until the recording first rotates into a second segment, this is the replay id of the single
+     *       archive being written, which is the {@code id} that {@code GET /v1/api/replays} returns for it
+     *       (that archive carries no {@code session_id}).</li>
+     *   <li>From the first rotation on, this is the RFC-0006 {@code session_id} shared by every segment,
+     *       which REST exposes as {@code session_id} on each segment's replay row. The value therefore
+     *       changes once, at the first rotation; it never changes again for that recording.</li>
      * </ul>
      *
-     * <p>The value read from the session passed to {@link RecordingListener#onRecordingStopped} is final.
-     * Pass it to {@code GET /v1/api/replays?session_id=} to find the replay this recording was published
-     * as. To hold one key from the moment recording starts, store {@link #replayId()} instead.
+     * <p>It is not a REST lookup key: the REST API has no filter by session id.
      *
-     * @return the session id as described above; never {@code null}
+     * @return the session id or replay id as described above; never {@code null}
      */
     String sessionId();
 
@@ -47,8 +46,19 @@ public interface RecordingSession {
      * {@code session_id} and {@code segment_seq}. The id from {@link RecordingListener#onRecordingStarted}
      * is the first segment's, which is also the {@code id} of the entry the recording is listed under.
      *
+     * <p>One recording can produce several replays: when the recorder rotates a long recording (or cuts at a
+     * match boundary), each segment is its own replay with its own id, while {@link #sessionId()} stays the
+     * same. To learn each final replay id as it is sealed, override
+     * {@link RecordingListener#onReplayFinalised(RecordingSession)}:
+     * <pre>{@code
+     * public void onReplayFinalised(RecordingSession closed) {
+     *     myDatabase.linkReplay(currentMatchId, closed.replayId());
+     * }
+     * }</pre>
+     *
      * <p>The default returns {@link #sessionId()}, which is the same value for a recording that has not
-     * rotated, so existing implementations stay source and binary compatible. The recorder overrides it.
+     * rotated, so existing implementations stay source and binary compatible. The recorder overrides it
+     * from in-process API version {@code 1.3}.
      *
      * @return the current segment's replay id; never {@code null}
      */

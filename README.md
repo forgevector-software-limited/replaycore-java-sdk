@@ -25,13 +25,13 @@ a Bukkit, Spigot, Paper or Folia plugin.
 Releases are distributed through [JitPack](https://jitpack.io). Add the JitPack
 repository, then the dependency.
 
-The latest tagged release is `v1.7.0`, which reports SDK version `1.7.0`. Use a
+The latest tagged release is `v1.8.0`, which reports SDK version `1.8.0`. Use a
 tagged release for production rather than a mutable branch build.
 
 Older tags are not numbered in release order. `v1.6.0` was tagged before
 `v1.5.17` and lacks the match-boundary and event-position types, and `v1.1.5` was
 never published, so a build depending on it cannot resolve. Move either to
-`v1.7.0`.
+`v1.8.0`.
 
 **Gradle**
 
@@ -41,7 +41,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.7.0'
+    implementation 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.8.0'
 }
 ```
 
@@ -58,7 +58,7 @@ dependencies {
 <dependency>
     <groupId>com.github.forgevector-software-limited</groupId>
     <artifactId>replaycore-java-sdk</artifactId>
-    <version>v1.7.0</version>
+    <version>v1.8.0</version>
 </dependency>
 ```
 
