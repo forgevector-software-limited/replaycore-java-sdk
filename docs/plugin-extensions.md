@@ -700,6 +700,13 @@ cameras.put(Camera.builder(doorId, "Front door", "world")
         .footageWindowSeconds(24 * 3600)
         .build());
 
+// Every camera when the addon enables or reloads, an import or a template: one call, and only the copy of
+// the collection runs on your thread. One result per camera, in the order given.
+cameras.putAll(savedCameras).thenAccept(results -> results.stream()
+        .filter(result -> result.processingState() == ProcessingState.FAILED)
+        .forEach(result -> logger.warning("Camera " + result.collectionId() + ": "
+                + result.failureCode().orElse("unknown"))));
+
 cameras.trigger(doorId, CameraTrigger.builder("Chest opened").build())
         .thenAccept(event -> event.url().ifPresent(url -> logger.info("Clip: " + url)));
 ```

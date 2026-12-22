@@ -5,8 +5,10 @@
 
 package uk.co.forgevector.replaycore.api.plugin;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -18,7 +20,7 @@ import java.util.concurrent.CompletionStage;
  * with {@link ReplayCoreApi#cameras()}.
  *
  * <p>The recorder and the cloud remember cameras across restarts. Put them again when your plugin enables:
- * an unchanged camera costs nothing.
+ * an unchanged camera costs nothing. For more than a few, use {@link #putAll}.
  *
  * <pre>{@code
  * ReplayCoreCameraApi cameras = api.cameras();
@@ -47,6 +49,35 @@ public interface ReplayCoreCameraApi {
      *         it, else {@link ProcessingState#FAILED} with a {@link CameraStatus} name as failure code
      */
     CompletionStage<ReplayOperationResult> put(Camera camera);
+
+    /**
+     * Puts many cameras at once, such as every camera when your plugin enables or reloads, an import or a
+     * template. The collection is copied before this returns and everything else happens on a ReplayCore thread,
+     * so this is the call to use from the server thread. The cameras are in {@link #list()} once ReplayCore has
+     * taken them, which may be just after this returns. A later {@link #put} or {@link #remove} for one of
+     * these cameras wins.
+     *
+     * <pre>{@code
+     * cameras.putAll(store.cameras()).thenAccept(results -> {
+     *     long failed = results.stream()
+     *             .filter(result -> result.processingState() == ProcessingState.FAILED)
+     *             .count();
+     *     if (failed > 0) getLogger().warning(failed + " cameras are not ready.");
+     * });
+     * }</pre>
+     *
+     * @param cameras the cameras, none null
+     * @return one result for each camera, in the order given, each as for {@link #put}
+     */
+    default CompletionStage<List<ReplayOperationResult>> putAll(Collection<Camera> cameras) {
+        List<CompletableFuture<ReplayOperationResult>> each = new ArrayList<CompletableFuture<ReplayOperationResult>>();
+        for (Camera camera : cameras) each.add(put(camera).toCompletableFuture());
+        return CompletableFuture.allOf(each.toArray(new CompletableFuture<?>[0])).thenApply(done -> {
+            List<ReplayOperationResult> results = new ArrayList<ReplayOperationResult>(each.size());
+            for (CompletableFuture<ReplayOperationResult> result : each) results.add(result.join());
+            return results;
+        });
+    }
 
     /** Removes a camera and its links. @return the result, as for {@link #put} */
     CompletionStage<ReplayOperationResult> remove(UUID cameraId);
