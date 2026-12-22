@@ -21,6 +21,8 @@ public enum CameraStatus {
     CAMERA_LIMIT,
     /** The cloud did not accept a value of the camera. */
     CAMERA_INVALID,
+    /** The camera is off since a change of plan. It stays placed and comes back with an upgrade. */
+    CAMERA_PAUSED,
     /** No camera has this id. */
     CAMERA_UNKNOWN,
     /** The camera started an event less than five seconds ago. */

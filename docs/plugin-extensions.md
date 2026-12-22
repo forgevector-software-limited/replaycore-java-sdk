@@ -704,6 +704,7 @@ cameras.trigger(doorId, CameraTrigger.builder("Chest opened").build())
         .thenAccept(event -> event.url().ifPresent(url -> logger.info("Clip: " + url)));
 ```
 
-`CameraListener` reports when a camera starts and stops being watched and when a clip is ready. It runs on a
+`CameraListener` reports when a camera starts and stops being watched, when it becomes active or paused after a
+change of plan (`CameraState`), and when a clip is ready. It runs on a
 recorder thread: schedule before touching Bukkit.
 

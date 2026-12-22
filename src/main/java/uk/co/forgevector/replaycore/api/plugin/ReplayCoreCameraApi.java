@@ -55,6 +55,14 @@ public interface ReplayCoreCameraApi {
     Collection<Camera> list();
 
     /**
+     * @return whether the camera is active or paused, from memory; {@link CameraState#PENDING} until the cloud
+     *         has answered, and for an unknown id
+     */
+    default CameraState state(UUID cameraId) {
+        return CameraState.PENDING;
+    }
+
+    /**
      * Keeps a moment on one camera. The link is returned at once: it plays live while the moment happens and
      * becomes the clip by itself. Triggers on one camera within 10 seconds join the running event, and a camera
      * starts at most one new event every 5 seconds.
