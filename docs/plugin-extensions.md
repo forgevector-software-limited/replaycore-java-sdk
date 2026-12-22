@@ -686,3 +686,24 @@ legacy lane, the modern lane, and Folia.
   `IntegrationBookmark`, `ReplayCoreTimelineApi`, and `RecordingControlApi`.
 - Compile and test against the oldest ReplayCore release your integration claims
   to support.
+
+## Security cameras (API 1.6)
+
+`ReplayCoreApi.cameras()` places cameras, triggers clips and makes links on a recorder that has the feature.
+No call blocks or needs a server thread, and a refusal is a result (`CameraStatus`), never an exception. Put
+your cameras again when your addon enables.
+
+```java
+ReplayCoreCameraApi cameras = replayCore.cameras();
+cameras.put(Camera.builder(doorId, "Front door", "world")
+        .position(12.5, 66, -3.5).rotation(90f, 20f)
+        .footageWindowSeconds(24 * 3600)
+        .build());
+
+cameras.trigger(doorId, CameraTrigger.builder("Chest opened").build())
+        .thenAccept(event -> event.url().ifPresent(url -> logger.info("Clip: " + url)));
+```
+
+`CameraListener` reports when a camera starts and stops being watched and when a clip is ready. It runs on a
+recorder thread: schedule before touching Bukkit.
+

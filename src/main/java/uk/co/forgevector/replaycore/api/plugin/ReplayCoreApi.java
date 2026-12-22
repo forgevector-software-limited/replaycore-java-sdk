@@ -62,6 +62,7 @@ public interface ReplayCoreApi {
      *       {@link ReplayCoreClipApi#saveEventClip}, {@link RecordingControlApi#setFakePlayer},
      *       {@link RecordingControlApi#excludeChatMessage} and {@link RecordingControlApi#setChatCaptured}.</li>
      *   <li>{@code 1.5}: {@link #drain(Duration)} for servers that stop after every game.</li>
+     *   <li>{@code 1.6}: {@link #cameras()}.</li>
      * </ul>
      * <pre>{@code
      * String[] v = api.apiVersion().split("\\.");
@@ -141,6 +142,19 @@ public interface ReplayCoreApi {
      */
     default Optional<ReplayCoreExternalSubjectApi> externalSubjects() {
         return Optional.empty();
+    }
+
+    /**
+     * Returns the security camera surface. Always present: a recorder or cloud without cameras hands out one whose
+     * {@link ReplayCoreCameraApi#isAvailable()} is {@code false} and which refuses every request.
+     *
+     * <p>A {@code default} method so existing implementations keep compiling.
+     *
+     * @return the camera API; never {@code null}
+     * @since API 1.6
+     */
+    default ReplayCoreCameraApi cameras() {
+        return ReplayCoreCameraApi.unavailable();
     }
 
     /**
