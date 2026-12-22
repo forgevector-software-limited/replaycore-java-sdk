@@ -148,7 +148,17 @@ public interface ReplayCoreApi {
      * Returns the security camera surface. Always present: a recorder or cloud without cameras hands out one whose
      * {@link ReplayCoreCameraApi#isAvailable()} is {@code false} and which refuses every request.
      *
-     * <p>A {@code default} method so existing implementations keep compiling.
+     * <p>A {@code default} method so existing implementations keep compiling. A server whose ReplayCore Loader is
+     * older than this method does not have it at all, and calling it there throws {@link NoSuchMethodError}: compare
+     * {@link #apiVersion()} with {@code 1.6} first and ask the owner to update the Loader.
+     *
+     * <pre>{@code
+     * String[] version = api.apiVersion().split("\\.");
+     * if (Integer.parseInt(version[0]) == 1 && Integer.parseInt(version[1]) < 6) {
+     *     getLogger().warning("Cameras are not available: update the ReplayCore Loader and plugin.");
+     *     return;
+     * }
+     * }</pre>
      *
      * @return the camera API; never {@code null}
      * @since API 1.6
