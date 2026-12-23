@@ -20,7 +20,7 @@ running ReplayCore plugin supplies these classes:
 
 ```groovy
 dependencies {
-    compileOnly 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.8.0'
+    compileOnly 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.9.0'
 }
 ```
 
@@ -718,4 +718,3 @@ put again.
 `CameraListener` reports when a camera starts and stops being watched, when it becomes active or paused after a
 change of plan (`CameraState`), and when a clip is ready. It runs on a
 recorder thread: schedule before touching Bukkit.
-
