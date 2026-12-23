@@ -20,7 +20,7 @@ running ReplayCore plugin supplies these classes:
 
 ```groovy
 dependencies {
-    compileOnly 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.8.0'
+    compileOnly 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.9.0'
 }
 ```
 
@@ -686,3 +686,39 @@ legacy lane, the modern lane, and Folia.
   `IntegrationBookmark`, `ReplayCoreTimelineApi`, and `RecordingControlApi`.
 - Compile and test against the oldest ReplayCore release your integration claims
   to support.
+
+## Security cameras (API 1.6)
+
+Needs the ReplayCore Loader 1.6.3 or newer from the Dashboard. The feature itself is not switched on yet: it
+arrives with a later ReplayCore plugin release, and until then `isAvailable()` returns `false` and every request
+is refused with `UNAVAILABLE`. You can build against the API today.
+
+`ReplayCoreApi.cameras()` places cameras, triggers clips and makes links on a recorder that has the feature.
+No call blocks or needs a server thread, and a refusal is a result (`CameraStatus`), never an exception. Put
+your cameras again when your addon enables.
+
+```java
+ReplayCoreCameraApi cameras = replayCore.cameras();
+cameras.put(Camera.builder(doorId, "Front door", "world")
+        .position(12.5, 66, -3.5).rotation(90f, 20f)
+        .footageWindowSeconds(24 * 3600)
+        .build());
+
+// Every camera when the addon enables or reloads, an import or a template: one call, and only the copy of
+// the collection runs on your thread. One result per camera, in the order given.
+cameras.putAll(savedCameras).thenAccept(results -> results.stream()
+        .filter(result -> result.processingState() == ProcessingState.FAILED)
+        .forEach(result -> logger.warning("Camera " + result.collectionId() + ": "
+                + result.failureCode().orElse("unknown"))));
+
+cameras.trigger(doorId, CameraTrigger.builder("Chest opened").build())
+        .thenAccept(event -> event.url().ifPresent(url -> logger.info("Clip: " + url)));
+```
+
+`cameras.status(id)` says why a camera is not active and `cameras.cameraLimit()` how many the plan allows;
+both answer from memory. After an upgrade, refused and paused cameras come back within seconds without being
+put again.
+
+`CameraListener` reports when a camera starts and stops being watched, when it becomes active or paused after a
+change of plan (`CameraState`), and when a clip is ready. It runs on a
+recorder thread: schedule before touching Bukkit.
