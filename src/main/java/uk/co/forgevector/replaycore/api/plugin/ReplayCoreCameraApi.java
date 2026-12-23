@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -91,6 +92,27 @@ public interface ReplayCoreCameraApi {
      */
     default CameraState state(UUID cameraId) {
         return CameraState.PENDING;
+    }
+
+    /**
+     * Why one camera is or is not active, from memory; it never asks the cloud. {@link CameraStatus#OK} when it is
+     * active; {@link CameraStatus#CAMERA_LIMIT}, {@link CameraStatus#CAMERA_PAUSED} or
+     * {@link CameraStatus#CAMERA_INVALID} when the cloud refused or paused it; {@link CameraStatus#OFFLINE} while
+     * the cloud has not answered for it yet; {@link CameraStatus#CAMERA_UNKNOWN} for an id this server does not
+     * have; {@link CameraStatus#UNAVAILABLE} where cameras are switched off or the recorder does not say.
+     */
+    default CameraStatus status(UUID cameraId) {
+        return CameraStatus.UNAVAILABLE;
+    }
+
+    /**
+     * The most cameras the plan allows, from memory; it never asks the cloud. Empty when the plan has no limit, and
+     * also until the cloud has said. The two are told apart this way: once {@link #isAvailable()} is true and a
+     * {@link #put} has completed with anything but {@link CameraStatus#OFFLINE} or
+     * {@link CameraStatus#UNAVAILABLE}, the cloud has said, so empty then means no limit.
+     */
+    default OptionalInt cameraLimit() {
+        return OptionalInt.empty();
     }
 
     /**

@@ -711,6 +711,10 @@ cameras.trigger(doorId, CameraTrigger.builder("Chest opened").build())
         .thenAccept(event -> event.url().ifPresent(url -> logger.info("Clip: " + url)));
 ```
 
+`cameras.status(id)` says why a camera is not active and `cameras.cameraLimit()` how many the plan allows;
+both answer from memory. After an upgrade, refused and paused cameras come back within seconds without being
+put again.
+
 `CameraListener` reports when a camera starts and stops being watched, when it becomes active or paused after a
 change of plan (`CameraState`), and when a clip is ready. It runs on a
 recorder thread: schedule before touching Bukkit.
