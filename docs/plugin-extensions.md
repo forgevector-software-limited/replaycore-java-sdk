@@ -689,6 +689,10 @@ legacy lane, the modern lane, and Folia.
 
 ## Security cameras (API 1.6)
 
+Needs the ReplayCore Loader 1.6.3 or newer from the Dashboard. The feature itself is not switched on yet: it
+arrives with a later ReplayCore plugin release, and until then `isAvailable()` returns `false` and every request
+is refused with `UNAVAILABLE`. You can build against the API today.
+
 `ReplayCoreApi.cameras()` places cameras, triggers clips and makes links on a recorder that has the feature.
 No call blocks or needs a server thread, and a refusal is a result (`CameraStatus`), never an exception. Put
 your cameras again when your addon enables.
