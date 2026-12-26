@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -121,6 +122,156 @@ public interface ReplayCoreCameraApi {
      * starts at most one new event every 5 seconds.
      */
     CompletionStage<CameraEvent> trigger(UUID cameraId, CameraTrigger trigger);
+
+    /**
+     * Says where a camera that can pan now looks, so that viewers, past footage and clips turn with it. Call it while
+     * a viewer steers it or it follows someone, not for its patrol, which viewers work out themselves. Call it when
+     * the aim changes; it is cheap, safe from any thread, and sends at most four changes a second.
+     *
+     * @since API 1.7
+     */
+    default void aim(UUID cameraId, float yaw, float pitch) {
+    }
+
+    /**
+     * Says that nobody steers the camera and it follows nobody any more, so viewers go back to its patrol, or to its
+     * yaw and pitch without one.
+     *
+     * @since API 1.7
+     */
+    default void aimEnded(UUID cameraId) {
+    }
+
+    /**
+     * Says what state a camera is in, so that its picture shows it: health 0 to 100 (0 is broken), jam 0 to 100,
+     * and whether it is hacked. Call it on a change; it is cheap and safe from any thread.
+     *
+     * @since API 1.7
+     */
+    default void condition(UUID cameraId, int health, int jam, boolean hacked) {
+    }
+
+    /**
+     * Draws something over the camera's picture, or changes what is drawn under this key, 1 to 32 of
+     * {@code A-Z a-z 0-9 _ -}. At most eight keys a camera; a ninth is dropped. Call it on a change; it is safe from
+     * any thread.
+     *
+     * @since API 1.7
+     */
+    default void overlay(UUID cameraId, String key, CameraOverlay overlay) {
+    }
+
+    /** Takes an overlay away. @since API 1.7 */
+    default void clearOverlay(UUID cameraId, String key) {
+    }
+
+    /** Writes a line on the camera's timeline, or switches its picture off and on. @since API 1.7 */
+    default void note(UUID cameraId, CameraNote note) {
+    }
+
+    /**
+     * Gives cameras that hear local chat a line the recording does not hold, such as a {@code /me}. It leaves the
+     * server only while such a camera is within its radius of the speaker. Do not report vanished players.
+     *
+     * @since API 1.7
+     */
+    default void caption(UUID speaker, String text) {
+    }
+
+    /**
+     * Hides a player's name and skin in every camera picture from now until unmasked, such as while they wear a mask.
+     * Say it on a change, and again when your plugin enables. Admins still see the player in the normal replay.
+     *
+     * @since API 1.7
+     */
+    default void mask(UUID player, boolean masked) {
+    }
+
+    /**
+     * As {@link #mask(UUID, boolean)}, with the name to take out of chat, name tags, captions and event labels.
+     *
+     * @since API 1.7
+     */
+    default void mask(UUID player, boolean masked, String name) {
+        mask(player, masked);
+    }
+
+    /**
+     * Ends a camera's picture: viewers see how it ended until {@link #resume}, live, in footage and in clips.
+     * Say it again after a restart of the server.
+     *
+     * @since API 1.7
+     */
+    default void end(UUID cameraId, CameraEnd end) {
+    }
+
+    /** Gives an ended camera its picture back. @since API 1.7 */
+    default void resume(UUID cameraId) {
+    }
+
+    /**
+     * How many have the camera's picture open, from what the cloud last said; 0 when unknown. Staff are counted
+     * only with {@code includingStaff}; never show that number to other players.
+     *
+     * @since API 1.7
+     */
+    default int viewers(UUID cameraId, boolean includingStaff) {
+        return 0;
+    }
+
+    /**
+     * Makes a link to a wall of cameras that fills itself. Refused unless {@link CameraAccount#wallFills}.
+     * {@link #revokeLink} ends it.
+     *
+     * @since API 1.7
+     */
+    default CompletionStage<CameraLink> wallLink(CameraWall wall) {
+        return CompletableFuture.completedFuture(new CameraLink(CameraStatus.UNAVAILABLE, null, null, null));
+    }
+
+    /**
+     * Sends a text of 1 to 120 characters to the phones that have this camera's alerts, at most one a minute
+     * together with its event alerts.
+     *
+     * @since API 1.7
+     */
+    default CompletionStage<ReplayOperationResult> phone(UUID cameraId, String text) {
+        return CompletableFuture.completedFuture(ReplayOperationResult.builder("camera-phone:" + cameraId,
+                        cameraId.toString())
+                .processingState(ProcessingState.FAILED).failureCode(CameraStatus.UNAVAILABLE.name()).build());
+    }
+
+    /** @return the plan as the cloud last said it, from memory. @since API 1.7 */
+    default CameraAccount account() {
+        return new CameraAccount(false, null, 0, false, null, false);
+    }
+
+    /** Ends one link, by {@link CameraLink#id()}. @since API 1.7 */
+    default CompletionStage<ReplayOperationResult> revokeLink(UUID linkId) {
+        return CompletableFuture.completedFuture(ReplayOperationResult.builder("camera-revoke:" + linkId,
+                        linkId.toString())
+                .processingState(ProcessingState.FAILED).failureCode(CameraStatus.UNAVAILABLE.name()).build());
+    }
+
+    /**
+     * The models, textures and pictures uploaded to the workspace. Empty when they could not be listed, which is not
+     * the same as a workspace with none.
+     *
+     * @since API 1.7
+     */
+    default CompletionStage<Optional<List<CameraAsset>>> listAssets() {
+        return CompletableFuture.completedFuture(Optional.<List<CameraAsset>>empty());
+    }
+
+    /**
+     * One upload's bytes, checked against its size and digest and kept on disk for next time. Empty when it cannot
+     * be had.
+     *
+     * @since API 1.7
+     */
+    default CompletionStage<Optional<byte[]>> asset(UUID assetId) {
+        return CompletableFuture.completedFuture(Optional.<byte[]>empty());
+    }
 
     /** Makes a new link to watch one camera. */
     CompletionStage<CameraLink> link(UUID cameraId, CameraLinkOptions options);
