@@ -7,6 +7,8 @@ package uk.co.forgevector.replaycore.api.plugin;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The moment an addon wants kept: a label and how much before and after it belongs to the clip.
@@ -28,11 +30,13 @@ public final class CameraTrigger {
     private final String label;
     private final Duration preRoll;
     private final Duration postRoll;
+    private final UUID player;
 
     private CameraTrigger(Builder builder) {
         this.label = builder.label;
         this.preRoll = builder.preRoll;
         this.postRoll = builder.postRoll;
+        this.player = builder.player;
     }
 
     /**
@@ -49,12 +53,15 @@ public final class CameraTrigger {
     public Duration preRoll() { return preRoll; }
     /** @return how long after the trigger the clip ends */
     public Duration postRoll() { return postRoll; }
+    /** @return who set it off, if a player. @since API 1.7 */
+    public Optional<UUID> player() { return Optional.ofNullable(player); }
 
     /** A fluent builder for {@link CameraTrigger}. */
     public static final class Builder {
         private final String label;
         private Duration preRoll = Duration.ofSeconds(10);
         private Duration postRoll = Duration.ofSeconds(30);
+        private UUID player;
 
         private Builder(String label) {
             Objects.requireNonNull(label, "label must not be null");
@@ -73,6 +80,12 @@ public final class CameraTrigger {
         /** Sets the tail, 5 to 300 seconds; 30 by default. @return this builder */
         public Builder postRoll(Duration value) {
             this.postRoll = between(value, 5, 300, "postRoll");
+            return this;
+        }
+
+        /** Names who set it off, so that the same player soon again joins this event. @return this builder. @since API 1.7 */
+        public Builder player(UUID value) {
+            this.player = value;
             return this;
         }
 

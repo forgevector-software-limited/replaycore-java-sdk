@@ -20,7 +20,7 @@ running ReplayCore plugin supplies these classes:
 
 ```groovy
 dependencies {
-    compileOnly 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.9.0'
+    compileOnly 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.10.0'
 }
 ```
 
@@ -689,9 +689,8 @@ legacy lane, the modern lane, and Folia.
 
 ## Security cameras (API 1.6)
 
-Needs the ReplayCore Loader 1.6.3 or newer from the Dashboard. The feature itself is not switched on yet: it
-arrives with a later ReplayCore plugin release, and until then `isAvailable()` returns `false` and every request
-is refused with `UNAVAILABLE`. You can build against the API today.
+Needs the ReplayCore Loader 1.6.3 or newer from the Dashboard. The parts marked API 1.7 need Loader 1.6.6 or
+newer and ReplayCore plugin 1.6.6.
 
 `ReplayCoreApi.cameras()` places cameras, triggers clips and makes links on a recorder that has the feature.
 No call blocks or needs a server thread, and a refusal is a result (`CameraStatus`), never an exception. Put
@@ -722,3 +721,87 @@ put again.
 `CameraListener` reports when a camera starts and stops being watched, when it becomes active or paused after a
 change of plan (`CameraState`), and when a clip is ready. It runs on a
 recorder thread: schedule before touching Bukkit.
+
+### Turning cameras and picture styles (API 1.7)
+
+Check `apiVersion()` for 1.7 before using these; an older Loader does not have them.
+
+```java
+Camera yard = Camera.builder(yardId, "Yard", "world")
+        .position(10.5, 72, 4.5)
+        .rotation(90f, 20f)
+        .pan(90, 30)
+        .model("dome")
+        .look(CameraLook.builder().preset("vhs").set("grain", 40).build())
+        .build();
+cameras.put(yard);
+
+CameraLinkOptions operator = CameraLinkOptions.builder().control(true).build();
+
+cameras.addListener(new CameraListener() {
+    @Override
+    public void aimRequested(UUID cameraId, float yaw, float pitch) {
+        // Your add-on owns the aim: hold it to what the camera may do, turn your model, then report it.
+        cameras.aim(cameraId, yaw, pitch);
+    }
+});
+
+cameras.condition(yardId, 60, 0, false); // health, jam, hacked
+```
+
+A camera can also go round on its own. Viewers work the aim out from the rule, so send it with the camera and
+report nothing while it patrols:
+
+```java
+cameras.put(yard.toBuilder()
+        .patrol(CameraPatrol.builder().start(System.currentTimeMillis()).speed(30)
+                .point(60f, 20f, 2).point(120f, 20f, 2).build())
+        .build());
+```
+
+While a viewer steers or the camera follows someone, report with `aim`, then call `aimEnded` to go back to the
+patrol. `aim` and `condition` are reports: call them when something changes. They are cheap, safe from any thread, and
+send at most four changes a second for each camera. `aimRequested` runs on a ReplayCore thread.
+
+### Overlays, cameras that move, sound, privacy and links (API 1.7)
+
+```java
+// Drawn over the picture, live and in past footage. At most eight keys a camera.
+cameras.overlay(yardId, "alarm", CameraOverlay.banner("VAULT BREACHED").colour("#ff3030").pulse());
+cameras.overlay(yardId, "day", CameraOverlay.clock("DAY 42").at(CameraOverlay.Corner.TOP_LEFT));
+cameras.clearOverlay(yardId, "alarm");
+
+// Worn by a player (or CameraAttachment.entity(entity.getEntityId()) for a vehicle). No picture while the
+// wearer is vanished or exempt.
+cameras.put(Camera.builder(bodycamId, "Officer 7", "world")
+        .attach(CameraAttachment.player(officer.getUniqueId()).offset(0.2, 0, 0))
+        .build());
+
+// Off and on: no picture in between, live or later.
+cameras.note(bodycamId, CameraNote.off("CAMERA DISABLED BY WEARER"));
+
+// Local chat within 16 blocks, shown only by links made with chat(true). Report /me and the like yourself.
+cameras.put(yard.toBuilder().chatRadius(16).build());
+cameras.caption(player.getUniqueId(), "waves at the camera");
+
+// Name and skin hidden from every camera from now on. Say it on a change and again when your addon enables.
+cameras.mask(player.getUniqueId(), true);
+
+// Boxes the camera never shows, at most 64. excludeSince dates a late claim back.
+cameras.put(yard.toBuilder()
+        .exclude(Collections.singletonList(CameraArea.of(0, 60, 0, 16, 80, 16)))
+        .excludeSince(noticedAt)
+        .build());
+```
+
+`Camera.Builder.open(true)` makes a camera public and is for admins only. `showInvisible(true)` shows players with
+the invisibility effect.
+
+A link made with `CameraLinkOptions.builder().actions(true)` lets a viewer ask for an alarm, a pulse or to speak;
+`CameraListener.actionRequested` delivers it on a ReplayCore thread. Check the camera's own settings, and pass the
+text through your chat rules before showing it. `clip(replayId)` makes a link to one saved clip that does not expire,
+and `revokeLink(link.id())` ends a single link.
+
+`cameras.account()` answers from memory with the plan, its player limit and where to upgrade;
+`CameraListener.accountChanged` says when it differs. `CameraTrigger.builder(..).player(uuid)` lets the cloud join the
+same player's events within two minutes into one.

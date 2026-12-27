@@ -23,6 +23,13 @@ public enum CameraStatus {
     CAMERA_INVALID,
     /** The camera is off since a change of plan. It stays placed and comes back with an upgrade. */
     CAMERA_PAUSED,
+    /** The camera is off: it starts no event until it is on again. @since API 1.7 */
+    CAMERA_OFF,
+    /**
+     * The camera has a delay the cloud cannot keep yet, so it is not shown live to anybody who would have to wait.
+     * @since API 1.7
+     */
+    DELAY_UNAVAILABLE,
     /** No camera has this id. */
     CAMERA_UNKNOWN,
     /** The camera started an event less than five seconds ago. */
@@ -31,6 +38,8 @@ public enum CameraStatus {
     STORAGE_FULL,
     /** The workspace switched live links to the whole server off. */
     LINK_DISABLED,
+    /** Too many links at once. Try again in a few seconds. @since API 1.7 */
+    BUSY,
     /** The server is not recording at the moment. */
     NOT_RECORDING,
     /** The cloud could not be reached. Cameras are remembered and sent later. */
@@ -42,6 +51,6 @@ public enum CameraStatus {
 
     /** @return whether asking again later may succeed without any change */
     public boolean retryable() {
-        return this == CAMERA_COOLDOWN || this == NOT_RECORDING || this == OFFLINE;
+        return this == CAMERA_COOLDOWN || this == BUSY || this == NOT_RECORDING || this == OFFLINE;
     }
 }
