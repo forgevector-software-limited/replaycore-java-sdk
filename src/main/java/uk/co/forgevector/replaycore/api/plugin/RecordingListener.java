@@ -115,4 +115,30 @@ public interface RecordingListener {
      */
     default void onAssetFailed(ReplayOperationResult result) {
     }
+
+    /**
+     * Invoked when a clip's watch link exists, whether a plugin made the clip through {@link ReplayCoreClipApi}
+     * or a player used the clip command. The link opens at once; it says the replay is being prepared until the
+     * recording has uploaded. No call arrives when the link could not be made; the server console says why.
+     *
+     * <pre>{@code
+     * public void onClipReady(ClipReady clip) {
+     *     Bukkit.getScheduler().runTask(plugin, () -> {
+     *         Player player = Bukkit.getPlayer(clip.requester());
+     *         if (player != null) player.sendMessage("Your clip: " + clip.watchUrl());
+     *     });
+     * }
+     * }</pre>
+     *
+     * <p>Runs on the clip worker thread, never on the server thread.
+     *
+     * <p>Default no-op so an existing {@link RecordingListener} implementation remains source and binary
+     * compatible without overriding it. Recorders implementing in-process API version {@code 1.8} or later
+     * (ReplayCore 1.6.7) call it; an older recorder never does.
+     *
+     * @param clip the finished clip; never {@code null}
+     * @since API 1.8
+     */
+    default void onClipReady(ClipReady clip) {
+    }
 }
