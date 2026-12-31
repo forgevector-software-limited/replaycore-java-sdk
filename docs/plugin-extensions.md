@@ -20,7 +20,7 @@ running ReplayCore plugin supplies these classes:
 
 ```groovy
 dependencies {
-    compileOnly 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.10.0'
+    compileOnly 'com.github.forgevector-software-limited:replaycore-java-sdk:v1.11.0'
 }
 ```
 
@@ -167,6 +167,53 @@ target)` and later `stopClip(requester, target)`. Inspect the returned enum rath
 than assuming the request was accepted. ReplayCore applies the server's clip
 availability, duration, cooldown, and capacity rules to API calls as well as
 commands.
+
+### Get the link of a finished clip (API 1.8)
+
+`RecordingListener.onClipReady(ClipReady clip)` is called once a clip has a watch link, whether a plugin saved it or
+a player used the clip command. It needs ReplayCore 1.6.7 and SDK `v1.11.0`. The link opens at once and says the
+replay is being prepared until the recording has uploaded. No call arrives when a link could not be made; the server
+console says why.
+
+```java
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import uk.co.forgevector.replaycore.api.plugin.ClipReady;
+import uk.co.forgevector.replaycore.api.plugin.RecordingListener;
+import uk.co.forgevector.replaycore.api.plugin.ReplayCoreProvider;
+
+public final class ClipLinks extends JavaPlugin {
+    private final RecordingListener listener = new RecordingListener() {
+        @Override
+        public void onClipReady(ClipReady clip) {
+            // Runs on a ReplayCore thread, so go back to the server before touching it.
+            getServer().getScheduler().runTask(ClipLinks.this, () -> {
+                Player player = getServer().getPlayer(clip.requester());
+                if (player != null) player.sendMessage("Your clip: " + clip.watchUrl());
+            });
+        }
+    };
+
+    @Override
+    public void onEnable() {
+        ReplayCoreProvider.get().ifPresent(api -> api.registerListener(listener));
+    }
+
+    @Override
+    public void onDisable() {
+        ReplayCoreProvider.get().ifPresent(api -> api.unregisterListener(listener));
+    }
+}
+```
+
+`ReplayCoreProvider` can still be empty in `onEnable`; [Discover the API](#discover-the-api) covers that. On Folia use
+the player's own scheduler instead of `runTask`.
+
+`ClipReady` has `requester()`, `target()`, `targetName()`, `replayId()`, `from()`, `to()` and `watchUrl()`.
+
+**On an older ReplayCore** the method is never called. Keep the listener in an object of its own, as above, and do not
+put `onClipReady` on a class you also register as a Bukkit `Listener`: Bukkit reads every method of such a class, and
+`ClipReady` does not exist there.
 
 ## Surface a recent kill replay
 
@@ -721,6 +768,39 @@ put again.
 `CameraListener` reports when a camera starts and stops being watched, when it becomes active or paused after a
 change of plan (`CameraState`), and when a clip is ready. It runs on a
 recorder thread: schedule before touching Bukkit.
+
+### Is this world recorded? (API 1.8)
+
+`ReplayCoreCameraApi.records(String world)` is false only for a world the server owner left out with
+`recording.excluded-worlds`. A camera there has no live picture, footage or clips, so tell the player before they
+place one. It needs ReplayCore 1.6.7 and SDK `v1.11.0`, answers from memory and can be called on any thread.
+
+```java
+import org.bukkit.entity.Player;
+import uk.co.forgevector.replaycore.api.plugin.ReplayCoreApi;
+
+public final class WorldCheck {
+    private WorldCheck() {
+    }
+
+    /** False when a camera placed here would see nothing. */
+    public static boolean canPlace(ReplayCoreApi replayCore, Player player) {
+        String[] version = replayCore.apiVersion().split("\\.");
+        if (Integer.parseInt(version[0]) != 1 || Integer.parseInt(version[1]) < 8) {
+            return true; // an older ReplayCore cannot say
+        }
+        boolean records = replayCore.cameras().records(player.getWorld().getName());
+        if (!records) player.sendMessage("ReplayCore does not record this world.");
+        return records;
+    }
+}
+```
+
+**On an older ReplayCore** the method does not exist and calling it throws `NoSuchMethodError`, so check
+`apiVersion()` first, as above.
+
+From ReplayCore 1.6.7, a `CameraListener` you add with `addListener` is also told `watched`, on a ReplayCore thread,
+for each camera that already has a viewer, so an addon that enables late does not have to wait for the next change.
 
 ### Turning cameras and picture styles (API 1.7)
 

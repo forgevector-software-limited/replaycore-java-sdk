@@ -5,7 +5,7 @@ REST endpoints it wraps. It reflects the endpoints ReplayCore exposes to API-key
 holders today; see [Endpoint coverage](#endpoint-coverage) for the current
 boundary.
 
-This page documents the `1.10.0` release. Documentation for earlier releases
+This page documents the `1.11.0` release. Documentation for earlier releases
 remains available from each release's Git tag.
 
 The generated Javadoc is the authoritative, method-level reference. Build it with
@@ -434,6 +434,8 @@ implementations.
 | `ReplayCoreTimelineApi` | Always | Tag a custom event onto the live recording. |
 | `RecordingControlApi` | Always | Read whether recording is live, the current tick, and the active session. |
 | `ReplayCoreClipApi` | `Optional` | Save an on-demand clip. |
+| `RecordingListener.onClipReady(ClipReady)` | API 1.8 | The watch link of a finished clip ([example](plugin-extensions.md#get-the-link-of-a-finished-clip-api-18)). |
+| `ReplayCoreCameraApi.records(String world)` | API 1.8 | Whether a camera in this world would see anything ([example](plugin-extensions.md#is-this-world-recorded-api-18)). |
 | `KillReplayApi` | `Optional` | Resolve a player's most recent death replay. |
 | `ReplayCoreMatchApi` | `Optional` | Open, update and end a logical match scope over the continuous recording. |
 

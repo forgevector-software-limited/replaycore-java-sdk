@@ -63,6 +63,9 @@ public interface ReplayCoreApi {
      *       {@link RecordingControlApi#excludeChatMessage} and {@link RecordingControlApi#setChatCaptured}.</li>
      *   <li>{@code 1.5}: {@link #drain(Duration)} for servers that stop after every game.</li>
      *   <li>{@code 1.6}: {@link #cameras()}.</li>
+     *   <li>{@code 1.7}: the rest of {@link ReplayCoreCameraApi}: aim, overlays, notes, links and accounts.</li>
+     *   <li>{@code 1.8}: {@link RecordingListener#onClipReady} and {@link ReplayCoreCameraApi#records}
+     *       (ReplayCore 1.6.7).</li>
      * </ul>
      * <pre>{@code
      * String[] v = api.apiVersion().split("\\.");

@@ -273,6 +273,32 @@ public interface ReplayCoreCameraApi {
         return CompletableFuture.completedFuture(Optional.<byte[]>empty());
     }
 
+    /**
+     * Whether ReplayCore records this world. A camera in a world it does not record has no live picture, footage or
+     * clips, so say so before a player places one there. False only for a world the server owner left out with
+     * {@code recording.excluded-worlds}, and true for any other name, null included. It answers from memory, on any
+     * thread, and the answer for a name stays the same until the server restarts.
+     *
+     * <p>ReplayCore supplies this interface at runtime, so check that {@link ReplayCoreApi#apiVersion()} is at
+     * least {@code 1.8} (ReplayCore 1.6.7) before calling: an older recorder does not have the method and the call
+     * throws {@link NoSuchMethodError}.
+     *
+     * <pre>{@code
+     * String[] version = replayCore.apiVersion().split("\\.");
+     * boolean knows = Integer.parseInt(version[0]) == 1 && Integer.parseInt(version[1]) >= 8;
+     * if (knows && !cameras.records(player.getWorld().getName())) {
+     *     player.sendMessage("ReplayCore does not record this world, so a camera here would see nothing.");
+     * }
+     * }</pre>
+     *
+     * @param world the name of the world
+     * @return false when the world is left out of the recording
+     * @since API 1.8
+     */
+    default boolean records(String world) {
+        return true;
+    }
+
     /** Makes a new link to watch one camera. */
     CompletionStage<CameraLink> link(UUID cameraId, CameraLinkOptions options);
 
@@ -285,7 +311,10 @@ public interface ReplayCoreCameraApi {
      */
     CompletionStage<CameraLink> liveReplayLink();
 
-    /** Adds a listener. Adding the same one twice has no effect. */
+    /**
+     * Adds a listener. Adding the same one twice has no effect. A new listener is told {@code watched}, on a
+     * ReplayCore thread, for each camera that is already watched (from ReplayCore 1.6.7).
+     */
     void addListener(CameraListener listener);
 
     /** Removes a listener. */
